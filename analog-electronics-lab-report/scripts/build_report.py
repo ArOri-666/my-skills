@@ -26,6 +26,34 @@ from docx.oxml import OxmlElement
 # 模板中五个栏目对应的行号
 SECTION_ROWS = {"aim": 0, "equipment": 1, "principle": 2, "data": 3, "summary": 4}
 
+# 科目预设：模板路径、默认课程名、封面指导教师（模板里没有时兜底）
+SUBJECTS = {
+    "模电": {
+        "template": "assets/template-模电实验报告.docx",
+        "course": "模拟电子技术",
+        "col_widths": [1.5, 13.4],     # 历史版式，保持既有报告观感一致
+    },
+    "信号与系统": {
+        "template": "assets/template-信号与系统实验报告.docx",
+        "course": "信号与系统",
+        "col_widths": None,            # None = 沿用模板自身列宽 0.8 / 14.23
+    },
+}
+ALIASES = {
+    "模拟电子技术": "模电", "模电实验": "模电", "analog": "模电",
+    "信号": "信号与系统", "信号系统": "信号与系统", "signal": "信号与系统",
+}
+
+
+def resolve_subject(name):
+    """把各种写法归一到 SUBJECTS 的键；未知则回落到模电"""
+    if not name:
+        return "模电"
+    n = str(name).strip()
+    if n in SUBJECTS:
+        return n
+    return ALIASES.get(n, ALIASES.get(n.lower(), "模电"))
+
 
 # ---------------------------------------------------------------- 基础工具
 def set_run(r, size=12, bold=False, font="宋体"):
@@ -114,8 +142,9 @@ def cant_split(tbl):
 
 # ---------------------------------------------------------------- 块渲染
 class Renderer:
-    def __init__(self, base_dir):
+    def __init__(self, base_dir, content_w=13.2):
         self.base_dir = base_dir
+        self.content_w = content_w  # 右列可用宽度（cm），表格/容器默认按它排
 
     def img_path(self, src):
         if os.path.isabs(src):
@@ -171,7 +200,7 @@ class Renderer:
         no_cell_margin(bt)
         cant_split(bt)
         inner = bt.cell(0, 0)
-        inner.width = Cm(b.get("w", 13.2))
+        inner.width = Cm(b.get("w", self.content_w))
         p0 = inner.paragraphs[0]
         for r in list(p0.runs):
             r._element.getparent().remove(r._element)
@@ -188,7 +217,7 @@ class Renderer:
     def make_table(self, cell, title, rows, widths, font=10.5, header_rows=1):
         nrow, ncol = len(rows), len(rows[0])
         if widths is None:
-            widths = [13.4 / ncol] * ncol
+            widths = [self.content_w / ncol] * ncol
         t = cell.add_table(rows=nrow + (1 if title else 0), cols=ncol)
         t.style = "Table Grid"
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -225,47 +254,75 @@ class Renderer:
 
 
 # ---------------------------------------------------------------- 封面
-COVER_PATTERNS = [
-    # (label 正则, 生成该行的函数)
-    ("实验名称", lambda v: "实验名称：%s" % v),
-    ("班", lambda v: "班    级：%s" % v),
-    ("学生姓名", "NAME_ID"),
-    ("实验日期", "DATE_PLACE"),
-    ("指导教师", lambda v: "指导教师：%s" % v),
-]
+def _rebuild_line(p, label, values, size=16):
+    """把封面某行重写为「标签（不下划线）+ 若干下划线填写项」。
+
+    两个科目的模板封面写法不同（模电是整行文字内嵌下划线，信号是制表位占位），
+    统一重建比逐个改 run 稳。values 里 None 表示该位置保留空位。
+    """
+    for r in list(p.runs):
+        r._element.getparent().remove(r._element)
+    set_run(p.add_run(label), size, False, "楷体_GB2312")
+    for v in values:
+        if v is None:
+            continue
+        r = p.add_run("  %s  " % v)
+        set_run(r, size, False, "楷体_GB2312")
+        r.font.underline = True
 
 
-def fill_cover(doc, cover):
+def fill_cover(doc, cover, subject="模电"):
     if not cover:
         return
-    name = cover.get("学生姓名", "")
-    sid = cover.get("学号", "")
-    date = cover.get("实验日期", "")
-    place = cover.get("地点", "")
+    course = cover.get("课程名称") or SUBJECTS.get(subject, {}).get("course", "")
 
     for p in doc.paragraphs:
         txt = p.text.strip()
         if not txt:
             continue
-        new = None
-        if txt.startswith("实验名称") and cover.get("实验名称"):
-            new = "实验名称：%s" % cover["实验名称"]
+
+        if txt.startswith("课程名称") and course:
+            _rebuild_line(p, "课程名称：", [course])
+        elif txt.startswith("实验名称") and cover.get("实验名称"):
+            _rebuild_line(p, "实验名称：", [cover["实验名称"]])
         elif txt.startswith("班") and "级" in txt and cover.get("班级"):
-            new = "班    级：%s" % cover["班级"]
+            _rebuild_line(p, "班    级：", [cover["班级"]])
         elif txt.startswith("学生姓名"):
+            name, sid = cover.get("学生姓名"), cover.get("学号")
             if name or sid:
-                new = "学生姓名：%s    学号：%s" % (name, sid)
+                for r in list(p.runs):
+                    r._element.getparent().remove(r._element)
+                set_run(p.add_run("学生姓名: "), 16, False, "楷体_GB2312")
+                r = p.add_run("  %s  " % (name or ""))
+                set_run(r, 16, False, "楷体_GB2312")
+                r.font.underline = True
+                set_run(p.add_run("  学号: "), 16, False, "楷体_GB2312")
+                r = p.add_run("  %s  " % (sid or ""))
+                set_run(r, 16, False, "楷体_GB2312")
+                r.font.underline = True
         elif txt.startswith("实验日期"):
+            date, place = cover.get("实验日期"), cover.get("地点")
+            # 地点留空时沿用模板原值（模电模板里已有「425实验室」）
+            if not (place or "").strip() and "地点" in txt:
+                tail = txt.split("地点", 1)[1].lstrip(":：").strip()
+                place = tail
             if date or place:
-                new = "实验日期：%s    地点：%s实验室" % (date, place)
+                for r in list(p.runs):
+                    r._element.getparent().remove(r._element)
+                set_run(p.add_run("实验日期: "), 16, False, "楷体_GB2312")
+                r = p.add_run("  %s  " % (date or ""))
+                set_run(r, 16, False, "楷体_GB2312")
+                r.font.underline = True
+                set_run(p.add_run("  地点: "), 16, False, "楷体_GB2312")
+                # 地点自带「实验室」后缀还是纯数字，两种写法都兼容
+                room = (place or "").strip()
+                if room and "实验" not in room:
+                    room += " 实验室"
+                r = p.add_run("  %s  " % room)
+                set_run(r, 16, False, "楷体_GB2312")
+                r.font.underline = True
         elif txt.startswith("指导教师") and cover.get("指导教师"):
-            new = "指导教师：%s" % cover["指导教师"]
-        if new:
-            for r in list(p.runs)[1:]:
-                r._element.getparent().remove(r._element)
-            r = p.runs[0]
-            r.text = new
-            set_run(r, 16, False, "楷体_GB2312")
+            _rebuild_line(p, "指导教师: ", [cover["指导教师"]])
 
 
 # ---------------------------------------------------------------- 主流程
@@ -274,28 +331,42 @@ def build(spec_path):
         spec = json.load(f)
     base = os.path.dirname(os.path.abspath(spec_path))
 
-    def resolve(p):
-        return p if os.path.isabs(p) else os.path.join(base, p)
+    skill_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    template = resolve(spec["template"])
-    out = resolve(spec["out"])
+    def resolve(p, allow_skill_root=True):
+        """相对路径一律以 spec 所在目录为基准；模板路径额外允许回落 skill 根目录"""
+        if os.path.isabs(p):
+            return p
+        cand = os.path.join(base, p)
+        if os.path.exists(cand) or not allow_skill_root:
+            return cand
+        return os.path.join(skill_root, p)
+
+    subject = resolve_subject(spec.get("subject"))
+    template = resolve(spec.get("template") or SUBJECTS[subject]["template"])
+    out = resolve(spec["out"], allow_skill_root=False)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     shutil.copyfile(template, out)
 
     doc = docx.Document(out)
-    fill_cover(doc, spec.get("cover"))
-    # 封面信息写入后统一刷新域/页码无影响，正文从第 2 页起
+    fill_cover(doc, spec.get("cover"), subject)
 
     t = doc.tables[0]
     t.autofit = False
-    t.columns[0].width = Cm(1.5)
-    t.columns[1].width = Cm(13.4)
+    # 列宽：spec 可覆盖；否则沿用模板自身的比例（模电 1.5/13.4，信号 0.8/14.23）
+    cols = (spec.get("col_widths")
+            or SUBJECTS.get(subject, {}).get("col_widths")
+            or [c.width.cm for c in t.columns])
+    for i, w in enumerate(cols):
+        t.columns[i].width = Cm(w)
     for row in t.rows:
-        row.cells[0].width = Cm(1.5)
-        row.cells[1].width = Cm(13.4)
-        row.height = Cm(0.9)
+        for i, w in enumerate(cols):
+            if i < len(row.cells):
+                row.cells[i].width = Cm(w)
 
-    r = Renderer(base)
+    content_w = spec.get("content_width") or round(cols[-1] - 0.2, 2)
+
+    r = Renderer(base, content_w)
     for key, idx in SECTION_ROWS.items():
         blocks = spec.get("sections", {}).get(key)
         if not blocks:

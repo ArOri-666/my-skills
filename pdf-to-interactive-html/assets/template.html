@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>【标题占位】</title>
+<style>
+  /* ============ 主题与排版基座（骨架，勿删） ============ */
+  :root{
+    --fs:1;
+    --bg:#f7f6f3; --bg-soft:#fff; --fg:#1c1a17; --fg-2:#5a544c;
+    --line:#e0dbd2; --accent:#b4462f; --accent-soft:#f6e8e3;
+    --shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.05);
+    --serif:"Songti SC","Source Han Serif SC","Noto Serif SC",serif;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  }
+  html[data-theme="dark"]{
+    --bg:#141416; --bg-soft:#1d1d20; --fg:#eceae6; --fg-2:#a5a09a;
+    --line:#32323a; --accent:#e0785c; --accent-soft:#2c211e;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);
+  }
+  @media (prefers-color-scheme:dark){
+    html[data-theme="auto"]{
+      --bg:#141416; --bg-soft:#1d1d20; --fg:#eceae6; --fg-2:#a5a09a;
+      --line:#32323a; --accent:#e0785c; --accent-soft:#2c211e;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);
+    }
+  }
+  *{box-sizing:border-box}
+  html{font-size:calc(16px * var(--fs));scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--fg);
+    font-family:var(--sans);line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* 顶部工具条 */
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:50;
+    display:flex;align-items:center;gap:12px;
+    padding:10px 18px;background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(12px);border-bottom:1px solid var(--line);
+  }
+  .topbar .brand{font-size:.8rem;color:var(--fg-2);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar .spacer{flex:1}
+  .topbar button{
+    min-width:44px;height:36px;padding:0 10px;border:1px solid var(--line);
+    background:var(--bg-soft);color:var(--fg);border-radius:8px;
+    font-size:.85rem;cursor:pointer;font-family:inherit;
+  }
+  .topbar button:hover{border-color:var(--accent);color:var(--accent)}
+  #progress{position:fixed;top:0;left:0;height:2px;background:var(--accent);width:0;z-index:60;transition:width .1s}
+  main{max-width:760px;margin:0 auto;padding:88px 22px 120px}
+
+  /* ============ 首屏 30 秒版 ============ */
+  .hero{padding:24px 0 48px;border-bottom:1px solid var(--line)}
+  .hero .kicker{font-size:.75rem;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+  .hero h1{font-family:var(--serif);font-size:2rem;line-height:1.35;margin:.4em 0 .6em;font-weight:600}
+  .hero .one-liner{font-size:1.18rem;font-weight:600;margin:0 0 4px}
+  .hero .one-liner em{font-style:normal;box-shadow:inset 0 -.5em 0 var(--accent-soft)}
+  .hero .sub{color:var(--fg-2);font-size:.92rem;margin:0}
+  .hero figure{margin:32px 0 0}
+  .hero svg{width:100%;height:auto;display:block}
+
+  /* ============ 场景 ============ */
+  .scene{padding:56px 0;border-bottom:1px solid var(--line)}
+  .scene .no{font-size:.75rem;letter-spacing:.14em;color:var(--fg-2)}
+  .scene h2{font-family:var(--serif);font-size:1.45rem;margin:.3em 0 .5em;font-weight:600}
+  .scene .lead{font-size:1.05rem;margin:0 0 24px}
+  .panel{background:var(--bg-soft);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
+  .panel + .panel{margin-top:16px}
+  details{border-top:1px dashed var(--line);margin-top:20px;padding-top:14px}
+  summary{cursor:pointer;color:var(--fg-2);font-size:.9rem;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸ ";color:var(--accent)}
+  details[open] summary::before{content:"▾ "}
+  details .body{padding-top:12px;font-size:.95rem;color:var(--fg-2)}
+
+  /* ============ 出处角标 ============ */
+  .cite{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:1.5em;height:1.5em;padding:0 .3em;margin:0 .15em;
+    vertical-align:.15em;border:1px solid var(--accent);color:var(--accent);
+    background:transparent;border-radius:999px;font-size:.68em;
+    font-family:var(--sans);cursor:pointer;line-height:1;transition:.15s;
+  }
+  .cite:hover{background:var(--accent);color:var(--bg-soft)}
+  /* 角标弹层：桌面居中卡片，手机底部抽屉 */
+  .sheet-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80;
+    opacity:0;pointer-events:none;transition:opacity .18s;
+  }
+  .sheet-mask.open{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:50%;bottom:50%;transform:translate(-50%,50%);
+    width:min(560px,calc(100vw - 32px));max-height:70vh;overflow:auto;
+    background:var(--bg-soft);border:1px solid var(--line);border-radius:16px;
+    padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.28);z-index:90;
+    opacity:0;pointer-events:none;transition:opacity .18s;
+  }
+  .sheet.open{opacity:1;pointer-events:auto}
+  .sheet .meta{font-size:.78rem;color:var(--accent);letter-spacing:.08em;margin-bottom:10px}
+  .sheet blockquote{
+    margin:0;padding-left:14px;border-left:3px solid var(--accent);
+    font-family:var(--serif);font-size:1.02rem;line-height:1.8;
+  }
+  .sheet .back{
+    margin-top:20px;width:100%;height:44px;border:1px solid var(--line);
+    background:transparent;color:var(--fg);border-radius:10px;
+    font-family:inherit;font-size:.95rem;cursor:pointer;
+  }
+  .sheet .back:hover{border-color:var(--accent);color:var(--accent)}
+  @media (max-width:600px){
+    .sheet{left:0;right:0;bottom:0;top:auto;transform:none;width:100%;border-radius:18px 18px 0 0;max-height:80vh}
+  }
+
+  /* ============ 先猜再看 ============ */
+  .guess .q{font-weight:600;margin:0 0 12px}
+  .guess .opts{display:flex;flex-wrap:wrap;gap:10px}
+  .guess button{
+    min-height:44px;padding:10px 16px;border:1px solid var(--line);
+    background:var(--bg);color:var(--fg);border-radius:10px;
+    font-family:inherit;font-size:.95rem;cursor:pointer;transition:.15s;
+  }
+  .guess button:hover{border-color:var(--accent)}
+  .guess button.picked{border-color:var(--accent);background:var(--accent-soft)}
+  .guess button.right{border-color:#2f8f5b;background:rgba(47,143,91,.12)}
+  .guess button.wrong{border-color:var(--accent);opacity:.55}
+  .guess .reveal{display:none;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:.95rem;color:var(--fg-2)}
+  .guess .reveal.show{display:block}
+
+  /* ============ 自测结尾 ============ */
+  .quiz{padding:56px 0 0}
+  .quiz h2{font-family:var(--serif);font-size:1.4rem;margin:0 0 6px}
+  .quiz .item{padding:20px 0;border-bottom:1px solid var(--line)}
+  .quiz .item p{margin:0 0 12px;font-weight:600}
+
+  @media (max-width:600px){
+    main{padding:80px 16px 100px}
+    .hero h1{font-size:1.6rem}
+    .hero .one-liner{font-size:1.06rem}
+    .topbar .brand{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<div class="topbar">
+  <span class="brand">【文档短标题】</span>
+  <span class="spacer"></span>
+  <button id="fs-down" title="缩小字号">A-</button>
+  <button id="fs-up" title="放大字号">A+</button>
+  <button id="theme" title="切换明暗">◐</button>
+</div>
+
+<main>
+
+  <!-- ===== 首屏：30 秒版（结论 + 全局图）===== -->
+  <header class="hero">
+    <div class="kicker">【来源／日期】</div>
+    <h1>【文档标题】</h1>
+    <p class="one-liner"><em>【40 字内大白话结论】</em></p>
+    <p class="sub">【一句补充：这份文档是什么、给谁看】</p>
+
+    <figure>
+      <!-- 全局图：一张 SVG 画出全文骨架与站点。占位图形请替换。 -->
+      <svg viewBox="0 0 680 180" role="img" aria-label="全文结构总览">
+        <line x1="40" y1="90" x2="640" y2="90" stroke="var(--line)" stroke-width="2"/>
+        <g fill="var(--accent)">
+          <circle cx="90" cy="90" r="7"/><circle cx="270" cy="90" r="7"/>
+          <circle cx="450" cy="90" r="7"/><circle cx="610" cy="90" r="7"/>
+        </g>
+        <g fill="var(--fg-2)" font-size="13" font-family="var(--sans)" text-anchor="middle">
+          <text x="90" y="72">站点一</text><text x="270" y="72">站点二</text>
+          <text x="450" y="72">站点三</text><text x="610" y="72">站点四</text>
+        </g>
+      </svg>
+    </figure>
+  </header>
+
+  <!-- ===== 场景一 ===== -->
+  <section class="scene">
+    <div class="no">01</div>
+    <h2>【场景标题】</h2>
+    <p class="lead">【一句话要点】</p>
+
+    <!-- 交互区：换成真能改变信息的交互（滑块 / 点选 / 拖拽） -->
+    <div class="panel">
+      【交互组件占位】
+    </div>
+
+    <details>
+      <summary>展开原文细节</summary>
+      <div class="body">
+        【默认折叠的原文级内容，可多段】<button class="cite" data-page="12" data-quote="这里放原文原句，逐字照抄。">p.12</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===== 场景二（含先猜再看）===== -->
+  <section class="scene">
+    <div class="no">02</div>
+    <h2>【场景标题】</h2>
+    <p class="lead">【一句话要点】</p>
+
+    <div class="panel guess" data-answer="【正确选项文字】">
+      <p class="q">先猜一下：【问题】</p>
+      <div class="opts">
+        <button data-pick>【选项 A】</button>
+        <button data-pick>【选项 B】</button>
+        <button data-pick>【选项 C】</button>
+      </div>
+      <div class="reveal">
+        【揭晓：原文的答案是……】<button class="cite" data-page="18" data-quote="原文原句">p.18</button>
+      </div>
+    </div>
+
+    <details>
+      <summary>展开原文细节</summary>
+      <div class="body">【……】</div>
+    </details>
+  </section>
+
+  <!-- 按需增删场景，最多 7 个。三处以上「先猜再看」不加分，两处足够。 -->
+
+  <!-- ===== 结尾自测 ===== -->
+  <section class="quiz">
+    <h2>你答得上来吗</h2>
+    <p class="lead">三道题，覆盖三个不同部位。</p>
+
+    <div class="item guess" data-answer="【正确答案文字】">
+      <p>【问题 1】</p>
+      <div class="opts">
+        <button data-pick>【选项】</button><button data-pick>【选项】</button>
+      </div>
+      <div class="reveal">【解析 + 定位：见第 12 页 / 场景三】</div>
+    </div>
+
+    <div class="item guess" data-answer="【正确答案文字】">
+      <p>【问题 2】</p>
+      <div class="opts">
+        <button data-pick>【选项】</button><button data-pick>【选项】</button>
+      </div>
+      <div class="reveal">【解析】</div>
+    </div>
+
+    <div class="item guess" data-answer="【正确答案文字】">
+      <p>【问题 3】</p>
+      <div class="opts">
+        <button data-pick>【选项】</button><button data-pick>【选项】</button>
+      </div>
+      <div class="reveal">【解析】</div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 出处弹层 -->
+<div class="sheet-mask" id="mask"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="原文出处">
+  <div class="meta" id="sheet-meta"></div>
+  <blockquote id="sheet-quote"></blockquote>
+  <button class="back" id="sheet-back">返回刚才读的位置</button>
+</div>
+
+<script>
+(function(){
+  var root = document.documentElement;
+
+  /* ---------- 主题 ---------- */
+  var THEME_KEY = 'pih:theme:' + location.pathname;
+  var savedTheme = localStorage.getItem(THEME_KEY);
+  if (savedTheme) root.setAttribute('data-theme', savedTheme);
+  document.getElementById('theme').addEventListener('click', function(){
+    var order = ['auto','light','dark'];
+    var cur = root.getAttribute('data-theme') || 'auto';
+    var next = order[(order.indexOf(cur) + 1) % 3];
+    root.setAttribute('data-theme', next);
+    localStorage.setItem(THEME_KEY, next);
+  });
+
+  /* ---------- 字号三档 ---------- */
+  var FS_KEY = 'pih:fs:' + location.pathname;
+  var fss = ['0.9','1','1.15'];
+  var fsIdx = parseInt(localStorage.getItem(FS_KEY) || '1', 10);
+  function applyFs(){
+    root.style.setProperty('--fs', fss[fsIdx]);
+    localStorage.setItem(FS_KEY, fsIdx);
+  }
+  applyFs();
+  document.getElementById('fs-down').onclick = function(){ fsIdx = Math.max(0, fsIdx-1); applyFs(); };
+  document.getElementById('fs-up').onclick   = function(){ fsIdx = Math.min(2, fsIdx+1); applyFs(); };
+
+  /* ---------- 进度条 ---------- */
+  var bar = document.getElementById('progress');
+  function onScroll(){
+    var h = document.body.scrollHeight - innerHeight;
+    bar.style.width = (h > 0 ? (scrollY / h * 100) : 0) + '%';
+  }
+  addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  /* ---------- 记住读到哪 ---------- */
+  var POS_KEY = 'pih:pos:' + location.pathname;
+  var restore = parseInt(localStorage.getItem(POS_KEY) || '0', 10);
+  if (restore > 0) {
+    // 等字体与图片就位后再跳，避免位置偏移
+    addEventListener('load', function(){ scrollTo({top:restore, behavior:'instant'}); });
+  }
+  var saveTimer;
+  addEventListener('scroll', function(){
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function(){ localStorage.setItem(POS_KEY, scrollY); }, 250);
+  }, {passive:true});
+
+  /* ---------- 出处角标 ---------- */
+  var mask = document.getElementById('mask');
+  var sheet = document.getElementById('sheet');
+  var meta = document.getElementById('sheet-meta');
+  var quote = document.getElementById('sheet-quote');
+  var backTo = 0;
+
+  function openSheet(page, text){
+    backTo = scrollY;
+    meta.textContent = '原文 · 第 ' + page + ' 页';
+    quote.textContent = '「' + text + '」';
+    mask.classList.add('open');
+    sheet.classList.add('open');
+  }
+  function closeSheet(){
+    mask.classList.remove('open');
+    sheet.classList.remove('open');
+    scrollTo({top:backTo, behavior:'instant'});
+  }
+  document.addEventListener('click', function(e){
+    var t = e.target.closest('.cite');
+    if (t) { openSheet(t.dataset.page, t.dataset.quote); }
+  });
+  mask.addEventListener('click', closeSheet);
+  document.getElementById('sheet-back').addEventListener('click', closeSheet);
+  addEventListener('keydown', function(e){ if (e.key === 'Escape') closeSheet(); });
+
+  /* ---------- 先猜再看 ---------- */
+  document.querySelectorAll('.guess').forEach(function(box){
+    var answer = (box.dataset.answer || '').trim();
+    var reveal = box.querySelector('.reveal');
+    box.querySelectorAll('[data-pick]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        box.querySelectorAll('[data-pick]').forEach(function(b){ b.classList.remove('picked','right'); });
+        btn.classList.add('picked');
+        if (btn.textContent.trim() === answer) btn.classList.add('right');
+        reveal.classList.add('show');
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
